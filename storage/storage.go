@@ -1,3 +1,8 @@
 package storage
 
-var Memory = map[string]string{}
+import "sync"
+
+var (
+	Memory = map[string]string{}
+	Mu     sync.RWMutex
+)

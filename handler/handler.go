@@ -21,7 +21,9 @@ func CreateShortURLHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	code := utils.GenerateCode(6)
+	storage.Mu.Lock()
 	storage.Memory[code] = req.LongURL
+	storage.Mu.Unlock()
 	response := entity.URL{
 		ShortCode: code,
 		LongURL:   req.LongURL,
@@ -36,7 +38,9 @@ func RedirectHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	code := strings.TrimPrefix(r.URL.Path, "/")
+	storage.Mu.RLock()
 	longURL, ok := storage.Memory[code]
+	storage.Mu.RUnlock()
 	if !ok {
 		http.Error(w, "url not found", http.StatusNotFound)
 		return
