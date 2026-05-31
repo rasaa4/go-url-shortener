@@ -5,9 +5,12 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"url-shortener/storage"
 )
 
 func TestCreateShortURLHandler(t *testing.T) {
+	store := storage.NewMemoryStore()
+	h := NewHandler(store)
 	body := `{"long_url":"http://google.com"}`
 	req := httptest.NewRequest(
 		http.MethodPost,
@@ -16,7 +19,7 @@ func TestCreateShortURLHandler(t *testing.T) {
 	)
 	req.Header.Set("Content-Type", "application/json")
 	rr := httptest.NewRecorder()
-	CreateShortURLHandler(rr, req)
+	h.CreateShortURLHandler(rr, req)
 	if rr.Code != http.StatusCreated {
 		t.Fatalf(
 			"expected status %d,got %d",

@@ -10,7 +10,17 @@ import (
 	"url-shortener/utils"
 )
 
-func CreateShortURLHandler(w http.ResponseWriter, r *http.Request) {
+type Handler struct {
+	store storage.Store
+}
+
+func NewHandler(store storage.Store) *Handler {
+	return &Handler{
+		store: store,
+	}
+}
+
+func (h *Handler) CreateShortURLHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method is not allowed", http.StatusBadRequest)
 		return
@@ -39,7 +49,7 @@ func CreateShortURLHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	code := utils.GenerateCode(6)
-	storage.StoreInstance.Save(code, req.LongURL)
+	h.store.Save(code, req.LongURL)
 	response := entity.ShortURLResponse{
 		ShortURL: "http://localhost:8080/" + code,
 	}
@@ -47,14 +57,14 @@ func CreateShortURLHandler(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusCreated)
 	json.NewEncoder(w).Encode(response)
 }
-func RedirectHandler(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) RedirectHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "Method is not allowed", http.StatusBadRequest)
 		return
 	}
 	code := strings.TrimPrefix(r.URL.Path, "/")
 
-	longURL, ok := storage.StoreInstance.Get(code)
+	longURL, ok := h.store.Get(code)
 	if !ok {
 		http.Error(w, "url not found", http.StatusNotFound)
 		return
