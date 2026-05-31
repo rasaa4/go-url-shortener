@@ -3,6 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"strings"
 	"url-shortener/entity"
 	"url-shortener/storage"
@@ -14,19 +15,33 @@ func CreateShortURLHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Method is not allowed", http.StatusBadRequest)
 		return
 	}
+
 	var req entity.URLRequest
 	err := json.NewDecoder(r.Body).Decode(&req)
 	if err != nil {
 		http.Error(w, "invalid body", http.StatusBadRequest)
 		return
 	}
+
+	//validate
+	if req.LongURL == "" {
+		http.Error(w, "url is required", http.StatusBadRequest)
+		return
+	}
+	parsedURL, err := url.ParseRequestURI(req.LongURL)
+	if err != nil {
+		http.Error(w, "invalid url", http.StatusBadRequest)
+		return
+	}
+	if parsedURL.Scheme == "" || parsedURL.Host == "" {
+		http.Error(w, "invalid url", http.StatusBadRequest)
+		return
+	}
+
 	code := utils.GenerateCode(6)
-	storage.Mu.Lock()
-	storage.Memory[code] = req.LongURL
-	storage.Mu.Unlock()
-	response := entity.URL{
-		ShortCode: code,
-		LongURL:   req.LongURL,
+	storage.StoreInstance.Save(code, req.LongURL)
+	response := entity.ShortURLResponse{
+		ShortURL: "http://localhost:8080/" + code,
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
@@ -38,9 +53,8 @@ func RedirectHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	code := strings.TrimPrefix(r.URL.Path, "/")
-	storage.Mu.RLock()
-	longURL, ok := storage.Memory[code]
-	storage.Mu.RUnlock()
+
+	longURL, ok := storage.StoreInstance.Get(code)
 	if !ok {
 		http.Error(w, "url not found", http.StatusNotFound)
 		return
